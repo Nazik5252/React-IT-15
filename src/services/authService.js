@@ -1,6 +1,6 @@
 import { request, setToken } from './apiClient';
 
-// Подсказка для страницы входа: тестовые пользователи, созданные в базе бэкенда.
+// Демо-аккаунты, созданные в базе бэкенда (подсказка на странице входа).
 export const demoAccounts = [
   { login: 'admin', password: 'password123' },
   { login: 'user1', password: 'password123' },
@@ -39,3 +39,4 @@ export async function authenticate(login, password) {
 export function logout() {
   setToken(null);
 }
+

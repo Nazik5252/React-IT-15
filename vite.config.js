@@ -5,9 +5,13 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Запросы /api проксируются на Spring Boot бэкенд (equipment-rental), чтобы не настраивать CORS.
+    // Запросы /api проксируются на бэкенд equipment-rental (Spring Boot, порт 8080),
+    // чтобы не настраивать CORS.
     proxy: {
       '/api': 'http://localhost:8080',
     },
   },
 })
+
+
+

@@ -1,14 +1,14 @@
 // Базовый адрес API. По умолчанию запросы идут через прокси Vite (см. vite.config.js).
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 
-// JWT-токен текущего пользователя.
+// JWT-токен текущего пользователя (устанавливается после входа).
 let token = null;
 
 export function setToken(value) {
   token = value;
 }
 
-// Универсальный запрос к бэкенду. Бросает Error с полями status и message.
+// Универсальный запрос к бэкенду equipment-rental. Бросает Error с полями status и message.
 export async function request(path, { method = 'GET', body } = {}) {
   const headers = {};
 
@@ -27,27 +27,31 @@ export async function request(path, { method = 'GET', body } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    const error = new Error('Не удалось подключиться к серверу. Проверьте, что бэкенд запущен.');
+    // Сеть недоступна: бэкенд не запущен или неверный адрес.
+    const error = new Error('Не удалось подключиться к серверу. Проверьте, что бэкенд equipment-rental запущен.');
     error.status = 0;
     throw error;
   }
 
+  // Успешный ответ без тела (например, DELETE).
   if (response.status === 204) {
     return null;
   }
 
   const text = await response.text();
-  let data;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
+  let data = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
   }
 
-  // Если бэкенд не запущен, прокси Vite отвечает пустым 5xx без тела в формате бэкенда.
+  // Бэкенд недоступен: прокси Vite отдаёт пустой 5xx без тела в формате бэкенда.
   if (!response.ok && !data && response.status >= 500) {
     const error = new Error(
-      'Сервер недоступен. Проверьте, что бэкенд (equipment-rental) и база данных запущены на порту 8080.'
+      'Сервер недоступен. Проверьте, что бэкенд (equipment-rental) и база данных MySQL (порт 3306) запущены.'
     );
     error.status = 0;
     throw error;
@@ -68,3 +72,6 @@ export async function request(path, { method = 'GET', body } = {}) {
 
   return data;
 }
+
+
+
