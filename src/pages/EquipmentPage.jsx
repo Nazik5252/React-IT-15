@@ -1,75 +1,58 @@
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import EquipmentCard from '../components/EquipmentCard';
 import EquipmentForm from '../components/EquipmentForm';
 import EquipmentTable from '../components/EquipmentTable';
+import LoadingSpinner from '../components/LoadingSpinner';
 import {
-  createEquipment,
-  deleteEquipment,
-  getCategories,
-  getEquipment,
-  updateEquipment,
-} from '../services/equipmentService';
-
-const emptyForm = {
-  name: '',
-  serialNumber: '',
-  categoryId: '',
-  pricePerDay: '',
-  description: '',
-};
+  addEquipment,
+  clearEquipmentError,
+  editEquipment,
+  fetchCategories,
+  fetchEquipment,
+  removeEquipment,
+} from '../store/slices/equipmentSlice';
 
 // Страница просмотра оборудования: два представления (таблица и карточки).
-// Данные загружаются с бэкенда; изменять данные может только администратор.
+// Данные загружаются с бэкенда через Redux слайсы; изменять данные может только администратор.
 function EquipmentPage({ user, onLogout }) {
-  const [equipment, setEquipment] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [loadError, setLoadError] = useState('');
-  const [view, setView] = useState('table');
+  const dispatch = useDispatch();
+
+  // Состояние из Redux стейта.
+  const { equipment, categories, loading, saving, error } = useSelector((state) => state.equipment);
+  const isAdmin = user?.isAdmin ?? false;
+
+  const emptyForm = {
+    name: '',
+    serialNumber: '',
+    categoryId: '',
+    pricePerDay: '',
+    description: '',
+  };
+
   const [form, setForm] = useState(emptyForm);
   const [editId, setEditId] = useState(null);
+  const [view, setView] = useState('table');
 
+  // Загружаем оборудование и категории при монтировании страницы.
   useEffect(() => {
-    let isActive = true;
+    dispatch(fetchEquipment());
+    dispatch(fetchCategories());
+  }, [dispatch]);
 
-    Promise.all([getEquipment(), getCategories()])
-      .then(([equipmentData, categoriesData]) => {
-        if (isActive) {
-          setEquipment(equipmentData);
-          setCategories(categoriesData);
-        }
-      })
-      .catch((error) => {
-        if (!isActive) {
-          return;
-        }
-        // Токен истёк или недействителен — возвращаем на страницу входа.
-        if (error.status === 401) {
-          onLogout();
-          return;
-        }
-        setLoadError(error.message);
-      })
-      .finally(() => {
-        if (isActive) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      isActive = false;
-    };
-  }, [onLogout]);
+  // Очищаем ошибку при размонтировании.
+  useEffect(() => {
+    return () => dispatch(clearEquipmentError());
+  }, [dispatch]);
 
   const handleChange = (field) => (event) => {
     setForm((prev) => ({ ...prev, [field]: event.target.value }));
   };
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
 
-    if (!user.isAdmin) {
+    if (!isAdmin) {
       alert('Добавлять и изменять оборудование может только администратор.');
       return;
     }
@@ -95,22 +78,13 @@ function EquipmentPage({ user, onLogout }) {
       return;
     }
 
-    setIsSaving(true);
-    try {
-      if (editId !== null) {
-        const updated = await updateEquipment(editId, item);
-        setEquipment((prev) => prev.map((current) => (current.id === editId ? updated : current)));
-        setEditId(null);
-      } else {
-        const created = await createEquipment(item);
-        setEquipment((prev) => [...prev, created]);
-      }
-      setForm(emptyForm);
-    } catch (error) {
-      alert(error.message);
-    } finally {
-      setIsSaving(false);
+    if (editId !== null) {
+      dispatch(editEquipment({ id: editId, item }));
+    } else {
+      dispatch(addEquipment(item));
     }
+    setForm(emptyForm);
+    setEditId(null);
   };
 
   const handleEdit = (item) => {
@@ -125,21 +99,40 @@ function EquipmentPage({ user, onLogout }) {
   };
 
   const handleDelete = async (id) => {
-    if (!user.isAdmin) {
-      alert('Удалять оборудование может только администратор.');
-      return;
+    if (!isAdmin) {
+      // Удалять оборудование может только администратор.
     }
 
     try {
-      await deleteEquipment(id);
-      setEquipment((prev) => prev.filter((item) => item.id !== id));
-
+      // .unwrap() пробрасывает ошибку из rejectWithValue в catch
+      await dispatch(removeEquipment(id)).unwrap();
+      
+      // Успешное удаление — показываем успех
+      
+      
       if (editId === id) {
         setForm(emptyForm);
         setEditId(null);
       }
     } catch (error) {
-      alert(error.message);
+      // Обрабатываем ошибку от бэкенда
+      // Сначала проверяем наличие упоминания о внешнем ключе (любой статус)
+      if (error.message && error.message.includes('foreign key constraint')) {
+        // Ошибка целостности базы данных — оборудование имеют активные аренды
+        
+      } else if (error.status === 400) {
+        // Бэкенд вернул ошибку валидации (400 Bad Request)
+        
+      } else if (error.status === 0) {
+        // Сетевая ошибка или бэкенд недоступен
+        
+      } else if (error.status && error.status >= 500) {
+        // Ошибка сервера 5xx
+        
+      } else {
+        // Остальные ошибки
+        
+      }
     }
   };
 
@@ -164,11 +157,17 @@ function EquipmentPage({ user, onLogout }) {
         </button>
       </header>
 
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
+
       <EquipmentForm
         form={form}
         editId={editId}
         categories={categories}
-        isSaving={isSaving}
+        isSaving={saving}
         onChange={handleChange}
         onSubmit={handleSubmit}
         onCancel={handleCancelEdit}
@@ -192,12 +191,8 @@ function EquipmentPage({ user, onLogout }) {
         </button>
       </div>
 
-      {isLoading ? (
-        <p className="loading">Загрузка данных…</p>
-      ) : loadError ? (
-        <p className="login-error" role="alert">
-          {loadError}
-        </p>
+      {loading ? (
+        <LoadingSpinner message="Загрузка данных…" />
       ) : equipment.length === 0 ? (
         <p className="empty-state">Список пуст — добавьте оборудование через форму выше.</p>
       ) : view === 'table' ? (

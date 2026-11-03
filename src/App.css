@@ -3,6 +3,26 @@
   padding: 0 24px 40px;
 }
 
+/* ---------- Граница ошибок ---------- */
+.error-boundary {
+  padding: 40px 20px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 24px 0;
+  background: #fff7f7;
+}
+
+.error-boundary h2 {
+  color: #d33;
+  margin-top: 0;
+}
+
+.error-boundary p {
+  color: #555;
+  margin-bottom: 20px;
+}
+
 /* ---------- Форма ---------- */
 .form-field {
   display: flex;

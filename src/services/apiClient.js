@@ -51,13 +51,23 @@ export async function request(path, { method = 'GET', body } = {}) {
   // Бэкенд недоступен: прокси Vite отдаёт пустой 5xx без тела в формате бэкенда.
   if (!response.ok && !data && response.status >= 500) {
     const error = new Error(
-      'Сервер недоступен. Проверьте, что бэкенд (equipment-rental) и база данных MySQL (порт 3306) запущены.'
+      'Внутренняя ошибка сервера. Попробуйте повторить действие позже или обратитесь к администратору.'
     );
     error.status = 0;
     throw error;
   }
 
   if (!response.ok) {
+    // Серверная ошибка (5xx): никогда не показываем пользователю сырые подробности бэкенда
+    // (стек вызовов, SQL-запросы и т.п.) — только общую дружелюбную фразу.
+    if (response.status >= 500) {
+      const error = new Error(
+        'Внутренняя ошибка сервера. Попробуйте повторить действие позже или обратитесь к администратору.'
+      );
+      error.status = response.status;
+      throw error;
+    }
+
     let message = data?.message || `Ошибка запроса (${response.status})`;
 
     // Ошибки валидации приходят в виде { errors: { поле: сообщение } }.

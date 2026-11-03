@@ -1,51 +1,48 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { authenticate, demoAccounts } from '../services/authService';
+import { demoAccounts } from '../services/authService';
+import { loginUser } from '../store/slices/authSlice';
+import LoadingSpinner from '../components/LoadingSpinner';
 
-// Страница входа. При успешной авторизации отдаёт пользователя в state корневого компонента.
+// Страница входа. При успешной авторизации диспатчит thunk loginUser из authSlice.
 function LoginPage({ onLogin }) {
-  const [credentials, setCredentials] = useState({ login: '', password: '' });
-  const [error, setError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [credentials, setCredentials] = useState({ login: '', password: '' });
+  const [error, setError] = useState('');
+
+  const { loading, error: authError, isAuthenticated, user } = useSelector((state) => state.auth);
 
   const handleChange = (field) => (event) => {
     setCredentials((prev) => ({ ...prev, [field]: event.target.value }));
   };
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
-    setError('');
 
     if (!credentials.login.trim() || !credentials.password) {
       setError('Введите логин и пароль.');
       return;
     }
 
-    setIsSubmitting(true);
-    let user;
-    try {
-      user = await authenticate(credentials.login, credentials.password);
-    } catch (requestError) {
-      setError(requestError.message);
-      setIsSubmitting(false);
-      return;
-    }
-    setIsSubmitting(false);
-
-    if (!user) {
-      setError('Неверный логин или пароль.');
-      return;
-    }
-
-    onLogin(user);
-
-    // Возвращаем пользователя на страницу, с которой его перенаправили (если такая есть).
-    const redirectTo = location.state?.from ?? '/equipment';
-    navigate(redirectTo, { replace: true });
+    setError('');
+    dispatch(loginUser({ login: credentials.login, password: credentials.password }));
   };
+
+  // Когда thunk завершится успешно, вызываем onLogin и перенаправляем.
+  const loginDone = useRef(false);
+
+  useEffect(() => {
+    if (!loading && isAuthenticated && user && !loginDone.current) {
+      onLogin(user);
+      const redirectTo = location.state?.from ?? '/equipment';
+      navigate(redirectTo, { replace: true });
+      loginDone.current = true;
+    }
+  }, [loading, isAuthenticated, user, dispatch, onLogin, navigate, location]);
 
   return (
     <div className="login-page">
@@ -77,15 +74,17 @@ function LoginPage({ onLogin }) {
           />
         </div>
 
-        {error && (
+        {(error || authError) && (
           <p className="login-error" role="alert">
-            {error}
+            {error || authError}
           </p>
         )}
 
-        <button type="submit" className="btn-primary" disabled={isSubmitting}>
-          {isSubmitting ? 'Проверка…' : 'Войти'}
+        <button type="submit" className="btn-primary" disabled={loading}>
+          {loading ? 'Вход…' : 'Войти'}
         </button>
+
+        {loading && <LoadingSpinner message="Вход…" style={{ margin: '16px auto' }} />}
 
         <div className="login-hint">
           <p>Демо-аккаунты:</p>
