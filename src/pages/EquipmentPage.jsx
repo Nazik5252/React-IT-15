@@ -12,14 +12,25 @@ import {
   fetchEquipment,
   removeEquipment,
 } from '../store/slices/equipmentSlice';
+import {
+  selectAllEquipment,
+  selectCategories,
+  selectEquipmentError,
+  selectEquipmentLoading,
+  selectEquipmentSaving,
+} from '../store/selectors';
 
 // Страница просмотра оборудования: два представления (таблица и карточки).
 // Данные загружаются с бэкенда через Redux слайсы; изменять данные может только администратор.
 function EquipmentPage({ user, onLogout }) {
   const dispatch = useDispatch();
 
-  // Состояние из Redux стейта.
-  const { equipment, categories, loading, saving, error } = useSelector((state) => state.equipment);
+  // Состояние из Redux стейта через мемоизированные селекторы.
+  const equipment = useSelector(selectAllEquipment);
+  const categories = useSelector(selectCategories);
+  const loading = useSelector(selectEquipmentLoading);
+  const saving = useSelector(selectEquipmentSaving);
+  const error = useSelector(selectEquipmentError);
   const isAdmin = user?.isAdmin ?? false;
 
   const emptyForm = {

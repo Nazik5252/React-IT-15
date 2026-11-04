@@ -3,6 +3,12 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { demoAccounts } from '../services/authService';
 import { loginUser } from '../store/slices/authSlice';
+import {
+  selectAuthError,
+  selectAuthLoading,
+  selectIsAuthenticated,
+  selectUser,
+} from '../store/selectors';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 // Страница входа. При успешной авторизации диспатчит thunk loginUser из authSlice.
@@ -14,7 +20,10 @@ function LoginPage({ onLogin }) {
   const [credentials, setCredentials] = useState({ login: '', password: '' });
   const [error, setError] = useState('');
 
-  const { loading, error: authError, isAuthenticated, user } = useSelector((state) => state.auth);
+  const loading = useSelector(selectAuthLoading);
+  const authError = useSelector(selectAuthError);
+  const isAuthenticated = useSelector(selectIsAuthenticated);
+  const user = useSelector(selectUser);
 
   const handleChange = (field) => (event) => {
     setCredentials((prev) => ({ ...prev, [field]: event.target.value }));
