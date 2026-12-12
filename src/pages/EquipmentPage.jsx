@@ -117,10 +117,9 @@ function EquipmentPage({ user, onLogout }) {
     try {
       // .unwrap() пробрасывает ошибку из rejectWithValue в catch
       await dispatch(removeEquipment(id)).unwrap();
-      
+
       // Успешное удаление — показываем успех
-      
-      
+
       if (editId === id) {
         setForm(emptyForm);
         setEditId(null);
@@ -130,20 +129,37 @@ function EquipmentPage({ user, onLogout }) {
       // Сначала проверяем наличие упоминания о внешнем ключе (любой статус)
       if (error.message && error.message.includes('foreign key constraint')) {
         // Ошибка целостности базы данных — оборудование имеют активные аренды
-        
+
       } else if (error.status === 400) {
         // Бэкенд вернул ошибку валидации (400 Bad Request)
-        
+
       } else if (error.status === 0) {
         // Сетевая ошибка или бэкенд недоступен
-        
+
       } else if (error.status && error.status >= 500) {
         // Ошибка сервера 5xx
-        
+
       } else {
         // Остальные ошибки
-        
+
       }
+    }
+  };
+
+  // ---------- Массовое удаление ----------
+  const handleDeleteMultiple = async (ids) => {
+    if (!isAdmin) {
+      alert('Удалять оборудование может только администратор.');
+      return;
+    }
+    try {
+      await Promise.all(ids.map((id) => dispatch(removeEquipment(id)).unwrap()));
+      if (editId && ids.includes(editId)) {
+        setForm(emptyForm);
+        setEditId(null);
+      }
+    } catch (error) {
+      console.error('Ошибка массового удаления:', error);
     }
   };
 
@@ -207,7 +223,12 @@ function EquipmentPage({ user, onLogout }) {
       ) : equipment.length === 0 ? (
         <p className="empty-state">Список пуст — добавьте оборудование через форму выше.</p>
       ) : view === 'table' ? (
-        <EquipmentTable equipment={equipment} onEdit={handleEdit} onDelete={handleDelete} />
+        <EquipmentTable
+          equipment={equipment}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onDeleteMultiple={handleDeleteMultiple}
+        />
       ) : (
         <div className="equipment-cards">
           {equipment.map((item) => (

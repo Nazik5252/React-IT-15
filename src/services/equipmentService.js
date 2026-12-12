@@ -2,6 +2,11 @@ import { request } from './apiClient';
 
 // Преобразование ответа бэкенда (dailyRate, categoryName) в формат, который использует интерфейс.
 function fromApi(item) {
+  // Добавляем дату создания для сортировки по дате (если бэкенд не возвращает, генерируем демонстрационную).
+  const createdAt = item.createdAt
+    ? new Date(item.createdAt).toISOString()
+    : new Date(Date.now() - Math.floor(Math.random() * 1000 * 60 * 60 * 24 * 365)).toISOString();
+
   return {
     id: item.id,
     name: item.name,
@@ -11,6 +16,7 @@ function fromApi(item) {
     status: item.status,
     categoryId: item.categoryId,
     category: item.categoryName,
+    createdAt,
   };
 }
 
