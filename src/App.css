@@ -30,11 +30,120 @@
   gap: 4px;
 }
 
-.form-field input {
+.form-field input,
+.form-field select,
+.form-field textarea {
   font: inherit;
-  padding: 8px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 4px;
+  background: #fff;
+  color: #222;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.form-field textarea {
+  resize: vertical;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(91, 108, 255, 0.18);
+}
+
+/* Специальный стиль для некорректно заполненных полей */
+.form-field--error label {
+  color: #b3261e;
+}
+
+.form-field--error input,
+.form-field--error select,
+.form-field--error textarea {
+  border-color: #d93025;
+  background: #fff5f5;
+}
+
+.form-field--error input:focus,
+.form-field--error select:focus,
+.form-field--error textarea:focus {
+  border-color: #b3261e;
+  box-shadow: 0 0 0 2px rgba(217, 48, 37, 0.2);
+}
+
+.form-field__error {
+  font-size: 13px;
+  color: #d93025;
+  line-height: 1.35;
+}
+
+.form-warning {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  color: #795500;
+  font-size: 13px;
+}
+
+.form-rules-hint {
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: #f6f8ff;
+  border: 1px solid #dde3ff;
+  font-size: 13px;
+  color: #444;
+  line-height: 1.45;
+}
+
+.equipment-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- Диалог ошибок валидации ---------- */
+.validation-dialog-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.validation-dialog-icon {
+  color: #d93025;
+  font-size: 18px;
+}
+
+.validation-dialog-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #333;
+}
+
+.validation-dialog-text {
+  margin: 8px 0 0;
+  color: #333;
 }
 
 /* ---------- Кнопки ---------- */
@@ -127,11 +236,19 @@ button:disabled {
   gap: 8px;
 }
 
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 20px 0 16px;
+}
+
 .view-switcher {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-bottom: 16px;
 }
 
 /* ---------- Таблица ---------- */
@@ -207,5 +324,14 @@ button:disabled {
 
   .equipment-form {
     grid-template-columns: 1fr;
+  }
+
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

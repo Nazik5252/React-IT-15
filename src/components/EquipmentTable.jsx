@@ -218,7 +218,7 @@ function EquipmentTable({ equipment, onEdit, onDelete, onDeleteMultiple }) {
           }
         }}
         scroll={{ x: 'max-content' }} size="middle" rowKey="id"
-        locale={{ emptyText: 'Список пуст — добавьте оборудование через форму выше.' }}
+        locale={{ emptyText: 'Список пуст — нажмите кнопку «Добавить оборудование».' }}
       />
       <Divider style={{ margin: '16px 0' }} />
       <Space size="middle" style={{ justifyContent: 'flex-end' }}>
