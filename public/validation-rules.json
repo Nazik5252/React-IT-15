@@ -1,0 +1,13 @@
+{
+  "nameMinLength": 3,
+  "nameMaxLength": 100,
+  "forbiddenWords": ["тест", "test", "демо", "demo"],
+  "serialPrefixes": ["SN-", "EQ-", "TL-"],
+  "serialMinLength": 5,
+  "serialMaxLength": 30,
+  "priceMin": 50,
+  "priceMax": 50000,
+  "descriptionMaxLength": 500,
+  "descriptionRequiredOverPrice": 5000,
+  "descriptionMinLengthWhenRequired": 10
+}
