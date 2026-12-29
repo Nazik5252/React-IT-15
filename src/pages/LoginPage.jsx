@@ -1,21 +1,34 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Divider,
+  Flex,
+  Form,
+  Input,
+  Typography,
+} from 'antd';
+import { MoonOutlined, SunOutlined } from '@ant-design/icons';
 import { demoAccounts } from '../services/authService';
 import { loginUser } from '../store/slices/authSlice';
+import { useThemeMode } from '../context/ThemeContext';
 import {
   selectAuthError,
   selectAuthLoading,
   selectIsAuthenticated,
   selectUser,
 } from '../store/selectors';
-import LoadingSpinner from '../components/LoadingSpinner';
 
-// Страница входа. При успешной авторизации диспатчит thunk loginUser из authSlice.
+// Страница входа (Ant Design Card + Form + Input + Button).
 function LoginPage({ onLogin }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const { mode, toggleMode } = useThemeMode();
+  const isDark = mode === 'dark';
 
   const [credentials, setCredentials] = useState({ login: '', password: '' });
   const [error, setError] = useState('');
@@ -41,7 +54,6 @@ function LoginPage({ onLogin }) {
     dispatch(loginUser({ login: credentials.login, password: credentials.password }));
   };
 
-  // Когда thunk завершится успешно, вызываем onLogin и перенаправляем.
   const loginDone = useRef(false);
 
   useEffect(() => {
@@ -51,62 +63,80 @@ function LoginPage({ onLogin }) {
       navigate(redirectTo, { replace: true });
       loginDone.current = true;
     }
-  }, [loading, isAuthenticated, user, dispatch, onLogin, navigate, location]);
+  }, [loading, isAuthenticated, user, onLogin, navigate, location]);
 
   return (
-    <div className="login-page">
-      <form className="login-form" onSubmit={handleSubmit}>
-        <h1>Вход</h1>
-        <p className="login-subtitle">Прокат оборудования</p>
+    <Flex
+      vertical
+      justify="center"
+      align="center"
+      style={{ minHeight: '80vh', position: 'relative' }}
+    >
+      <Button
+        icon={isDark ? <SunOutlined /> : <MoonOutlined />}
+        onClick={toggleMode}
+        style={{ position: 'absolute', top: 0, right: 0 }}
+      >
+        {isDark ? 'Светлая' : 'Тёмная'}
+      </Button>
 
-        <div className="form-field">
-          <label htmlFor="login">Логин</label>
-          <input
-            id="login"
-            type="text"
-            value={credentials.login}
-            onChange={handleChange('login')}
-            placeholder="admin"
-            autoComplete="username"
-          />
-        </div>
+      <Card style={{ width: '100%', maxWidth: 380 }}>
+        <Typography.Title level={2} style={{ marginTop: 0, marginBottom: 4 }}>
+          Вход
+        </Typography.Title>
+        <Typography.Paragraph type="secondary">
+          Прокат оборудования
+        </Typography.Paragraph>
 
-        <div className="form-field">
-          <label htmlFor="password">Пароль</label>
-          <input
-            id="password"
-            type="password"
-            value={credentials.password}
-            onChange={handleChange('password')}
-            placeholder="••••••"
-            autoComplete="current-password"
-          />
-        </div>
+        <form onSubmit={handleSubmit}>
+          <Form layout="vertical" component="div">
+            <Form.Item label="Логин" required>
+              <Input
+                value={credentials.login}
+                onChange={handleChange('login')}
+                placeholder="admin"
+                autoComplete="username"
+                required
+              />
+            </Form.Item>
 
-        {(error || authError) && (
-          <p className="login-error" role="alert">
-            {error || authError}
-          </p>
-        )}
+            <Form.Item label="Пароль" required>
+              <Input.Password
+                value={credentials.password}
+                onChange={handleChange('password')}
+                placeholder="••••••"
+                autoComplete="current-password"
+                required
+              />
+            </Form.Item>
 
-        <button type="submit" className="btn-primary" disabled={loading}>
-          {loading ? 'Вход…' : 'Войти'}
-        </button>
+            {(error || authError) && (
+              <Alert
+                type="error"
+                showIcon
+                message={error || authError}
+                style={{ marginBottom: 16 }}
+              />
+            )}
 
-        {loading && <LoadingSpinner message="Вход…" style={{ margin: '16px auto' }} />}
+            <Button type="primary" htmlType="submit" block loading={loading}>
+              {loading ? 'Вход…' : 'Войти'}
+            </Button>
+          </Form>
+        </form>
 
-        <div className="login-hint">
-          <p>Демо-аккаунты:</p>
-          <ul>
-            {demoAccounts.map((account) => (
-              <li key={account.login}>
-                <code>{account.login}</code> / <code>{account.password}</code>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </form>
-    </div>
+        <Divider />
+
+        <Typography.Text type="secondary">Демо-аккаунты:</Typography.Text>
+        <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+          {demoAccounts.map((account) => (
+            <li key={account.login}>
+              <code>{account.login}</code> / <code>{account.password}</code>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </Flex>
   );
 }
 

@@ -1,8 +1,9 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from 'react-error-boundary';
+import { Button, Layout, Result } from 'antd';
 import EquipmentPage from './pages/EquipmentPage';
 import LoginPage from './pages/LoginPage';
-import ErrorBoundary from './components/ErrorBoundary';
 import { logout } from './store/slices/authSlice';
 import './App.css';
 
@@ -18,50 +19,62 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
+function ErrorFallback({ error, resetErrorBoundary }) {
+  return (
+    <Result
+      status="error"
+      title="Произошла ошибка приложения"
+      subTitle={error?.message ?? String(error)}
+      extra={
+        <Button type="primary" onClick={resetErrorBoundary}>
+          Попробовать снова
+        </Button>
+      }
+    />
+  );
+}
+
 function App() {
   const dispatch = useDispatch();
-
-  // Информация о пользователе берётся из Redux стейта (authSlice).
   const { user } = useSelector((state) => state.auth);
 
-  // Стабильная ссылка на logout, т.к. функция используется в зависимостях useEffect страницы.
   const handleLogout = () => {
     dispatch(logout());
   };
 
   return (
-    <div className="app">
-      <ErrorBoundary
-        fallback={({ message }) => (
-          <div className="error-boundary" role="alert">
-            <h2>Произошла ошибка приложения</h2>
-            <p>{message}</p>
-            <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
-              Перезагрузить страницу
-            </button>
-          </div>
-        )}
-      >
-        <Routes>
-          <Route
-            path="/login"
-            element={user ? <Navigate to="/equipment" replace /> : <LoginPage onLogin={() => {}} />}
-          />
+    <Layout className="app-layout">
+      <Layout.Content className="app-content">
+        <ErrorBoundary FallbackComponent={ErrorFallback}>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                user ? (
+                  <Navigate to="/equipment" replace />
+                ) : (
+                  <LoginPage onLogin={() => {}} />
+                )
+              }
+            />
 
-          <Route
-            path="/equipment"
-            element={
-              <ProtectedRoute>
-                <EquipmentPage user={user} onLogout={handleLogout} />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/equipment"
+              element={
+                <ProtectedRoute>
+                  <EquipmentPage user={user} onLogout={handleLogout} />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route path="/" element={<Navigate to="/equipment" replace />} />
-          <Route path="*" element={<Navigate to="/equipment" replace />} />
-        </Routes>
-      </ErrorBoundary>
-    </div>
+            <Route
+              path="*"
+              element={<Navigate to={user ? '/equipment' : '/login'} replace />}
+            />
+          </Routes>
+        </ErrorBoundary>
+      </Layout.Content>
+    </Layout>
   );
 }
 

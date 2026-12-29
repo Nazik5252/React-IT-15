@@ -1,4 +1,6 @@
 // Базовый адрес API. По умолчанию запросы идут через прокси Vite (см. vite.config.js).
+import axios from 'axios';
+
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 // JWT-токен текущего пользователя (устанавливается после входа).
@@ -8,67 +10,67 @@ export function setToken(value) {
   token = value;
 }
 
-// Универсальный запрос к бэкенду equipment-rental. Бросает Error с полями status и message.
-export async function request(path, { method = 'GET', body } = {}) {
-  const headers = {};
+// Общий экземпляр Axios с таймаутом и перехватчиком токена авторизации.
+export const apiClient = axios.create({
+  baseURL: API_URL,
+  timeout: 10000,
+});
 
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
+apiClient.interceptors.request.use((config) => {
   if (token) {
-    headers.Authorization = `Bearer ${token}`;
+    config.headers.Authorization = `Bearer ${token}`;
   }
+  return config;
+});
 
-  let response;
+// Универсальный запрос к бэкенду equipment-rental через Axios.
+// Бросает Error с полями status и message.
+export async function request(path, { method = 'GET', body } = {}) {
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    const response = await apiClient.request({
+      url: path,
       method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      data: body,
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     });
-  } catch {
-    // Сеть недоступна: бэкенд не запущен или неверный адрес.
-    const error = new Error('Не удалось подключиться к серверу. Проверьте, что бэкенд equipment-rental запущен.');
-    error.status = 0;
-    throw error;
-  }
 
-  // Успешный ответ без тела (например, DELETE).
-  if (response.status === 204) {
-    return null;
-  }
-
-  const text = await response.text();
-  let data = null;
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = null;
+    // Успешный ответ без тела (например, DELETE).
+    if (response.status === 204) {
+      return null;
     }
-  }
 
-  // Бэкенд недоступен: прокси Vite отдаёт пустой 5xx без тела в формате бэкенда.
-  if (!response.ok && !data && response.status >= 500) {
-    const error = new Error(
-      'Внутренняя ошибка сервера. Попробуйте повторить действие позже или обратитесь к администратору.'
-    );
-    error.status = 0;
-    throw error;
-  }
-
-  if (!response.ok) {
-    // Серверная ошибка (5xx): никогда не показываем пользователю сырые подробности бэкенда
-    // (стек вызовов, SQL-запросы и т.п.) — только общую дружелюбную фразу.
-    if (response.status >= 500) {
+    return response.data ?? null;
+  } catch (err) {
+    // Сеть недоступна или таймаут: бэкенд не запущен или неверный адрес.
+    if (!err.response) {
       const error = new Error(
-        'Внутренняя ошибка сервера. Попробуйте повторить действие позже или обратитесь к администратору.'
+        'Не удалось подключиться к серверу. Проверьте, что бэкенд equipment-rental запущен.'
       );
-      error.status = response.status;
+      error.status = 0;
       throw error;
     }
 
-    let message = data?.message || `Ошибка запроса (${response.status})`;
+    const { status, data } = err.response;
+
+    // Бэкенд недоступен: прокси Vite отдаёт пустой 5xx без тела в формате бэкенда.
+    if (!data && status >= 500) {
+      const error = new Error(
+        'Внутренняя ошибка сервера. Попробуйте повторить действие позже или обратитесь к администратору.'
+      );
+      error.status = 0;
+      throw error;
+    }
+
+    // Серверная ошибка (5xx): не показываем пользователю сырые подробности бэкенда.
+    if (status >= 500) {
+      const error = new Error(
+        'Внутренняя ошибка сервера. Попробуйте повторить действие позже или обратитесь к администратору.'
+      );
+      error.status = status;
+      throw error;
+    }
+
+    let message = data?.message || `Ошибка запроса (${status})`;
 
     // Ошибки валидации приходят в виде { errors: { поле: сообщение } }.
     if (data?.errors) {
@@ -76,12 +78,7 @@ export async function request(path, { method = 'GET', body } = {}) {
     }
 
     const error = new Error(message);
-    error.status = response.status;
+    error.status = status;
     throw error;
   }
-
-  return data;
 }
-
-
-

@@ -1,116 +1,57 @@
-import { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  Table,
   Button,
-  Input,
-  Space,
-  Typography,
-  Divider,
   Checkbox,
   Dropdown,
-  Menu,
+  Flex,
+  Input,
+  Space,
+  Table,
+  Tag,
+  Typography,
   message,
 } from 'antd';
-import { DownOutlined, FilterOutlined, EyeOutlined } from '@ant-design/icons';
+import {
+  DeleteOutlined,
+  EditOutlined,
+  EyeOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
 
 const { Text } = Typography;
 
-// Представление данных в виде таблицы на базе Ant Design Table.
-// Реализует: множественный выбор, сортировку (текст/число/дату), фильтрацию,
-// пагинацию с настраиваемым количеством записей, выбор колонок и итоговую строку.
+const DEFAULT_COLUMNS = ['id', 'name', 'category', 'pricePerDay', 'createdAt', 'actions'];
+
+// Таблица оборудования на базе встроенных возможностей Ant Design Table.
 function EquipmentTable({ equipment, onEdit, onDelete, onDeleteMultiple }) {
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-  const [pageSize, setPageSize] = useState(10);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [visibleColumns, setVisibleColumns] = useState([
-    'id',
-    'name',
-    'category',
-    'pricePerDay',
-    'createdAt',
-    'actions',
-  ]);
-  const [filters, setFilters] = useState({
-    name: '',
-    category: '',
-    minPrice: '',
-    maxPrice: '',
-  });
-  const [sortConfig, setSortConfig] = useState({ field: null, order: null });
+  const [visibleColumns, setVisibleColumns] = useState(DEFAULT_COLUMNS);
+  const [searchText, setSearchText] = useState('');
 
-  // ---------- Фильтрация ----------
+  const categoryFilters = useMemo(() => {
+    const unique = [...new Set(equipment.map((item) => item.category).filter(Boolean))];
+    return unique.map((name) => ({ text: name, value: name }));
+  }, [equipment]);
+
   const filteredData = useMemo(() => {
-    return equipment.filter((item) => {
-      const matchName = item.name
-        .toLowerCase()
-        .includes(filters.name.toLowerCase());
-      const matchCategory = item.category
-        .toLowerCase()
-        .includes(filters.category.toLowerCase());
-      const price = item.pricePerDay;
-      const matchMin = filters.minPrice ? price >= Number(filters.minPrice) : true;
-      const matchMax = filters.maxPrice ? price <= Number(filters.maxPrice) : true;
-      return matchName && matchCategory && matchMin && matchMax;
-    });
-  }, [equipment, filters]);
-
-  // ---------- Сортировка ----------
-  const sortedData = useMemo(() => {
-    if (!sortConfig.field) return filteredData;
-    return [...filteredData].sort((a, b) => {
-      const aVal = a[sortConfig.field];
-      const bVal = b[sortConfig.field];
-      let comparison = 0;
-      if (sortConfig.field === 'pricePerDay' || sortConfig.field === 'id') {
-        comparison = aVal - bVal;
-      } else if (sortConfig.field === 'createdAt') {
-        comparison = new Date(aVal) - new Date(bVal);
-      } else {
-        comparison = String(aVal).localeCompare(String(bVal));
-      }
-      return sortConfig.order === 'ascend' ? comparison : -comparison;
-    });
-  }, [filteredData, sortConfig]);
-
-  // ---------- Пагинация ----------
-  const total = sortedData.length;
-  const startIndex = (currentPage - 1) * pageSize;
-  const endIndex = startIndex + pageSize;
-  const pageData = sortedData.slice(startIndex, endIndex);
-
-  // ---------- Итоговая строка ----------
-  const totalPrice = sortedData.reduce((sum, item) => sum + item.pricePerDay, 0);
-
-  // ---------- Обработчики ----------
-  const onSelectChange = (newSelectedRowKeys) => {
-    setSelectedRowKeys(newSelectedRowKeys);
-  };
-
-  const handleSort = (field, order) => {
-    setSortConfig({ field, order });
-    setCurrentPage(1);
-  };
-
-  const handleFilterChange = (field) => (e) => {
-    setFilters({ ...filters, [field]: e.target.value });
-    setCurrentPage(1);
-  };
-
-  const handleClearFilters = () => {
-    setFilters({ name: '', category: '', minPrice: '', maxPrice: '' });
-    setCurrentPage(1);
-  };
-
-  const handlePageChange = (page) => setCurrentPage(page);
-  const handlePageSizeChange = (size) => {
-    setPageSize(size);
-    setCurrentPage(1);
-  };
-
-  const toggleColumn = (columnKey) => {
-    setVisibleColumns((prev) =>
-      prev.includes(columnKey) ? prev.filter((c) => c !== columnKey) : [...prev, columnKey]
+    if (!searchText.trim()) return equipment;
+    const query = searchText.toLowerCase();
+    return equipment.filter(
+      (item) =>
+        String(item.name ?? '').toLowerCase().includes(query) ||
+        String(item.category ?? '').toLowerCase().includes(query) ||
+        String(item.serialNumber ?? '').toLowerCase().includes(query)
     );
+  }, [equipment, searchText]);
+
+  const toggleColumn = (key) => {
+    setVisibleColumns((prev) => {
+      if (prev.includes(key)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((c) => c !== key);
+      }
+      return [...prev, key];
+    });
   };
 
   const handleDeleteSelected = () => {
@@ -118,41 +59,77 @@ function EquipmentTable({ equipment, onEdit, onDelete, onDeleteMultiple }) {
       message.warning('Выберите хотя бы одну строку для удаления.');
       return;
     }
-    const confirmed = window.confirm(`Удалить выбранные ${selectedRowKeys.length} записей?`);
-    if (confirmed && onDeleteMultiple) {
-      onDeleteMultiple(selectedRowKeys);
-    }
+    onDeleteMultiple(selectedRowKeys);
+    setSelectedRowKeys([]);
   };
 
-  // ---------- Определение колонок ----------
   const allColumns = [
     {
-      title: '№', dataIndex: 'id', key: 'id', width: 60,
-      sorter: true, sortDirections: ['ascend', 'descend'], align: 'center',
+      title: '№',
+      dataIndex: 'id',
+      key: 'id',
+      width: 70,
+      align: 'center',
+      sorter: (a, b) => Number(a.id) - Number(b.id),
     },
     {
-      title: 'Название', dataIndex: 'name', key: 'name', ellipsis: true,
-      sorter: true, sortDirections: ['ascend', 'descend'], filterIcon: <FilterOutlined />,
+      title: 'Название',
+      dataIndex: 'name',
+      key: 'name',
+      ellipsis: true,
+      sorter: (a, b) => String(a.name).localeCompare(String(b.name), 'ru'),
     },
     {
-      title: 'Категория', dataIndex: 'category', key: 'category', ellipsis: true,
+      title: 'Категория',
+      dataIndex: 'category',
+      key: 'category',
+      ellipsis: true,
+      filters: categoryFilters,
+      onFilter: (value, record) => record.category === value,
+      render: (value) => <Tag color="blue">{value}</Tag>,
     },
     {
-      title: 'Цена за сутки', dataIndex: 'pricePerDay', key: 'pricePerDay', width: 120,
-      sorter: true, sortDirections: ['ascend', 'descend'], align: 'right',
+      title: 'Цена за сутки',
+      dataIndex: 'pricePerDay',
+      key: 'pricePerDay',
+      width: 140,
+      align: 'right',
+      sorter: (a, b) => Number(a.pricePerDay) - Number(b.pricePerDay),
       render: (value) => `${value} ₽`,
     },
     {
-      title: 'Дата добавления', dataIndex: 'createdAt', key: 'createdAt', width: 160,
-      sorter: true, sortDirections: ['ascend', 'descend'],
+      title: 'Дата добавления',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 155,
+      sorter: (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
       render: (value) => new Date(value).toLocaleDateString('ru-RU'),
     },
     {
-      title: 'Действия', key: 'actions', width: 160, fixed: 'right', align: 'center',
+      title: 'Действия',
+      key: 'actions',
+      width: 200,
+      fixed: 'right',
+      align: 'center',
       render: (_, record) => (
         <Space size="small">
-          <Button type="text" size="small" onClick={() => onEdit(record)}>Изменить</Button>
-          <Button type="text" danger size="small" onClick={() => onDelete(record.id)}>Удалить</Button>
+          <Button
+            type="text"
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => onEdit(record)}
+          >
+            Изменить
+          </Button>
+          <Button
+            type="text"
+            danger
+            size="small"
+            icon={<DeleteOutlined />}
+            onClick={() => onDelete(record.id)}
+          >
+            Удалить
+          </Button>
         </Space>
       ),
     },
@@ -160,83 +137,92 @@ function EquipmentTable({ equipment, onEdit, onDelete, onDeleteMultiple }) {
 
   const columns = allColumns.filter((col) => visibleColumns.includes(col.key));
 
-  const rowSelection = {
-    selectedRowKeys, onChange: onSelectChange, hideDefaultSelections: false, fixed: 'left',
-  };
+  const columnMenuItems = allColumns.map((col) => ({
+    key: col.key,
+    label: (
+      <Checkbox
+        checked={visibleColumns.includes(col.key)}
+        onChange={() => toggleColumn(col.key)}
+      >
+        {col.title}
+      </Checkbox>
+    ),
+  }));
 
-  // ---------- Фильтры в шапке ----------
-  const filterPanel = (
-    <Space size="middle" style={{ marginBottom: 16, flexWrap: 'wrap' }}>
-      <Input placeholder="Поиск по названию..." value={filters.name} onChange={handleFilterChange('name')} allowClear />
-      <Input placeholder="Категория..." value={filters.category} onChange={handleFilterChange('category')} allowClear />
-      <Input placeholder="Цена от" type="number" value={filters.minPrice} onChange={handleFilterChange('minPrice')} allowClear />
-      <Input placeholder="Цена до" type="number" value={filters.maxPrice} onChange={handleFilterChange('maxPrice')} allowClear />
-      <Button onClick={handleClearFilters} size="small">Сбросить фильтры</Button>
-    </Space>
-  );
-
-  // ---------- Выбор колонок ----------
-  const columnMenu = (
-    <Menu items={allColumns.map((col) => ({
-      key: col.key,
-      label: (
-        <Checkbox checked={visibleColumns.includes(col.key)} onChange={() => toggleColumn(col.key)}>
-          {col.title}
-        </Checkbox>
-      ),
-    }))} />
-  );
-
-  const columnDropdown = (
-    <Dropdown overlay={columnMenu}>
-      <Button type="text" icon={<EyeOutlined />} title="Настройка колонок" />
-    </Dropdown>
-  );
-
-  const totalSelectedPrice = selectedRowKeys.reduce((sum, id) => {
+  const selectedTotalPrice = selectedRowKeys.reduce((sum, id) => {
     const item = equipment.find((i) => i.id === id);
-    return sum + (item ? item.pricePerDay : 0);
+    return sum + (item ? Number(item.pricePerDay) : 0);
   }, 0);
 
   return (
-    <div className="antd-equipment-table">
-      {filterPanel}
-      {columnDropdown}
-      <Table
-        rowSelection={rowSelection}
-        columns={columns}
-        dataSource={pageData}
-        pagination={{
-          total, pageSize, current: currentPage,
-          onChange: handlePageChange, onPageSizeChange: handlePageSizeChange,
-          pageSizeOptions: ['10', '20', '50', '100'], showSizeChanger: true,
-          showTotal: (range) => `Записи ${range[0]}–${range[1]} из ${total}`,
-        }}
-        onChange={(pagination, tableFilters, sorter) => {
-          if (sorter.field && sorter.order) {
-            handleSort(sorter.field, sorter.order);
-          }
-        }}
-        scroll={{ x: 'max-content' }} size="middle" rowKey="id"
-        locale={{ emptyText: 'Список пуст — добавьте оборудование через форму выше.' }}
-      />
-      <Divider style={{ margin: '16px 0' }} />
-      <Space size="middle" style={{ justifyContent: 'flex-end' }}>
-        <Text type="text" style={{ fontWeight: 'bold' }}>
-          Итого записей: {total} &nbsp;|&nbsp; Общая сумма цен: {totalPrice.toFixed(2)} ₽
-        </Text>
-        {selectedRowKeys.length > 0 && (
-          <Space size="middle">
-            <Text type="text">
-              Выбрано: {selectedRowKeys.length} &nbsp;|&nbsp; на сумму {totalSelectedPrice.toFixed(2)} ₽
-            </Text>
-            <Button type="danger" onClick={handleDeleteSelected} icon={<DownOutlined />}>
-              Удалить выбранные
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Flex justify="space-between" align="center" wrap gap={12}>
+        <Input
+          placeholder="Поиск по названию, категории или серийному номеру..."
+          prefix={<SearchOutlined />}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          allowClear
+          style={{ maxWidth: 420 }}
+        />
+
+        <Space>
+          {selectedRowKeys.length > 0 && (
+            <Button
+              danger
+              type="primary"
+              icon={<DeleteOutlined />}
+              onClick={handleDeleteSelected}
+            >
+              Удалить выбранные ({selectedRowKeys.length} ·{' '}
+              {selectedTotalPrice.toFixed(2)} ₽)
             </Button>
-          </Space>
-        )}
-      </Space>
-    </div>
+          )}
+          <Dropdown menu={{ items: columnMenuItems }} trigger={['click']}>
+            <Button icon={<EyeOutlined />}>Колонки</Button>
+          </Dropdown>
+        </Space>
+      </Flex>
+
+      <Table
+        rowSelection={{
+          selectedRowKeys,
+          onChange: setSelectedRowKeys,
+        }}
+        columns={columns}
+        dataSource={filteredData}
+        rowKey="id"
+        size="middle"
+        scroll={{ x: 'max-content' }}
+        pagination={{
+          defaultPageSize: 10,
+          pageSizeOptions: ['5', '10', '20', '50'],
+          showSizeChanger: true,
+          showTotal: (total, range) =>
+            `Записи ${range[0]}–${range[1]} из ${total}`,
+        }}
+        summary={(pageData) => {
+          const totalPagePrice = pageData.reduce(
+            (sum, item) => sum + Number(item.pricePerDay || 0),
+            0
+          );
+          return (
+            <Table.Summary.Row>
+              <Table.Summary.Cell index={0} colSpan={columns.length + 1}>
+                <Text strong>
+                  Записей на странице: {pageData.length} | Сумма на странице:{' '}
+                  {totalPagePrice.toFixed(2)} ₽ | Всего записей:{' '}
+                  {filteredData.length}
+                </Text>
+              </Table.Summary.Cell>
+            </Table.Summary.Row>
+          );
+        }}
+        locale={{
+          emptyText: 'Список пуст — нажмите кнопку «Добавить оборудование».',
+        }}
+      />
+    </Space>
   );
 }
 

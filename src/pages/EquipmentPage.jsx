@@ -1,9 +1,30 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import {
+  Alert,
+  Button,
+  Col,
+  Divider,
+  Empty,
+  Flex,
+  Row,
+  Space,
+  Spin,
+  Typography,
+} from 'antd';
+import {
+  AppstoreOutlined,
+  LogoutOutlined,
+  MoonOutlined,
+  PlusOutlined,
+  SunOutlined,
+  UnorderedListOutlined,
+} from '@ant-design/icons';
 import EquipmentCard from '../components/EquipmentCard';
-import EquipmentForm from '../components/EquipmentForm';
+import EquipmentModal from '../components/EquipmentModal';
 import EquipmentTable from '../components/EquipmentTable';
-import LoadingSpinner from '../components/LoadingSpinner';
+import ValidationDialog from '../components/ValidationDialog';
+import { useThemeMode } from '../context/ThemeContext';
 import {
   addEquipment,
   clearEquipmentError,
@@ -20,12 +41,12 @@ import {
   selectEquipmentSaving,
 } from '../store/selectors';
 
-// Страница просмотра оборудования: два представления (таблица и карточки).
-// Данные загружаются с бэкенда через Redux слайсы; изменять данные может только администратор.
+// Страница просмотра оборудования (полностью на Ant Design + Formik + Yup).
 function EquipmentPage({ user, onLogout }) {
   const dispatch = useDispatch();
+  const { mode, toggleMode } = useThemeMode();
+  const isDark = mode === 'dark';
 
-  // Состояние из Redux стейта через мемоизированные селекторы.
   const equipment = useSelector(selectAllEquipment);
   const categories = useSelector(selectCategories);
   const loading = useSelector(selectEquipmentLoading);
@@ -33,195 +54,175 @@ function EquipmentPage({ user, onLogout }) {
   const error = useSelector(selectEquipmentError);
   const isAdmin = user?.isAdmin ?? false;
 
-  const emptyForm = {
-    name: '',
-    serialNumber: '',
-    categoryId: '',
-    pricePerDay: '',
-    description: '',
-  };
-
-  const [form, setForm] = useState(emptyForm);
-  const [editId, setEditId] = useState(null);
   const [view, setView] = useState('table');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [dialog, setDialog] = useState({
+    open: false,
+    title: 'Проверьте введённые данные',
+    errors: [],
+  });
 
-  // Загружаем оборудование и категории при монтировании страницы.
   useEffect(() => {
     dispatch(fetchEquipment());
     dispatch(fetchCategories());
   }, [dispatch]);
 
-  // Очищаем ошибку при размонтировании.
   useEffect(() => {
     return () => dispatch(clearEquipmentError());
   }, [dispatch]);
 
-  const handleChange = (field) => (event) => {
-    setForm((prev) => ({ ...prev, [field]: event.target.value }));
+  const showErrorDialog = (title, errors) => {
+    setDialog({ open: true, title, errors });
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const closeErrorDialog = () => {
+    setDialog((prev) => ({ ...prev, open: false }));
+  };
 
-    if (!isAdmin) {
-      alert('Добавлять и изменять оборудование может только администратор.');
-      return;
-    }
-
-    const item = {
-      name: form.name.trim(),
-      serialNumber: form.serialNumber.trim(),
-      description: form.description.trim(),
-      categoryId: form.categoryId,
-      pricePerDay: Number(form.pricePerDay),
-    };
-
-    if (
-      !item.name ||
-      !item.serialNumber ||
-      !item.categoryId ||
-      !Number.isFinite(item.pricePerDay) ||
-      item.pricePerDay <= 0
-    ) {
-      alert(
-        'Заполните название, серийный номер, выберите категорию и укажите корректную цену за сутки (число больше 0).'
-      );
-      return;
-    }
-
-    if (editId !== null) {
-      dispatch(editEquipment({ id: editId, item }));
-    } else {
-      dispatch(addEquipment(item));
-    }
-    setForm(emptyForm);
-    setEditId(null);
+  const handleOpenAddModal = () => {
+    setEditingItem(null);
+    setIsModalOpen(true);
   };
 
   const handleEdit = (item) => {
-    setForm({
-      name: item.name,
-      serialNumber: item.serialNumber,
-      categoryId: String(item.categoryId),
-      pricePerDay: String(item.pricePerDay),
-      description: item.description,
-    });
-    setEditId(item.id);
+    setEditingItem(item);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setEditingItem(null);
+  };
+
+  const handleSaveEquipment = async (item) => {
+    if (!isAdmin) {
+      showErrorDialog('Недостаточно прав', [
+        { message: 'Добавлять и изменять оборудование может только администратор.' },
+      ]);
+      return;
+    }
+
+    try {
+      if (editingItem !== null) {
+        await dispatch(editEquipment({ id: editingItem.id, item })).unwrap();
+      } else {
+        await dispatch(addEquipment(item)).unwrap();
+      }
+      handleCloseModal();
+    } catch (saveError) {
+      const message =
+        typeof saveError === 'string'
+          ? saveError
+          : saveError?.message || 'Не удалось сохранить оборудование.';
+      showErrorDialog('Ошибка сохранения', [{ message }]);
+    }
   };
 
   const handleDelete = async (id) => {
     if (!isAdmin) {
-      // Удалять оборудование может только администратор.
-    }
-
-    try {
-      // .unwrap() пробрасывает ошибку из rejectWithValue в catch
-      await dispatch(removeEquipment(id)).unwrap();
-
-      // Успешное удаление — показываем успех
-
-      if (editId === id) {
-        setForm(emptyForm);
-        setEditId(null);
-      }
-    } catch (error) {
-      // Обрабатываем ошибку от бэкенда
-      // Сначала проверяем наличие упоминания о внешнем ключе (любой статус)
-      if (error.message && error.message.includes('foreign key constraint')) {
-        // Ошибка целостности базы данных — оборудование имеют активные аренды
-
-      } else if (error.status === 400) {
-        // Бэкенд вернул ошибку валидации (400 Bad Request)
-
-      } else if (error.status === 0) {
-        // Сетевая ошибка или бэкенд недоступен
-
-      } else if (error.status && error.status >= 500) {
-        // Ошибка сервера 5xx
-
-      } else {
-        // Остальные ошибки
-
-      }
-    }
-  };
-
-  // ---------- Массовое удаление ----------
-  const handleDeleteMultiple = async (ids) => {
-    if (!isAdmin) {
-      alert('Удалять оборудование может только администратор.');
+      showErrorDialog('Недостаточно прав', [
+        { message: 'Удалять оборудование может только администратор.' },
+      ]);
       return;
     }
+
     try {
-      await Promise.all(ids.map((id) => dispatch(removeEquipment(id)).unwrap()));
-      if (editId && ids.includes(editId)) {
-        setForm(emptyForm);
-        setEditId(null);
-      }
-    } catch (error) {
-      console.error('Ошибка массового удаления:', error);
+      await dispatch(removeEquipment(id)).unwrap();
+      if (editingItem?.id === id) handleCloseModal();
+    } catch (deleteError) {
+      const message =
+        typeof deleteError === 'string'
+          ? deleteError
+          : deleteError?.message || 'Ошибка удаления оборудования.';
+      showErrorDialog('Ошибка удаления', [{ message }]);
     }
   };
 
-  const handleCancelEdit = () => {
-    setForm(emptyForm);
-    setEditId(null);
+  const handleDeleteMultiple = async (ids) => {
+    if (!isAdmin) {
+      showErrorDialog('Недостаточно прав', [
+        { message: 'Удалять оборудование может только администратор.' },
+      ]);
+      return;
+    }
+
+    try {
+      await Promise.all(ids.map((id) => dispatch(removeEquipment(id)).unwrap()));
+      if (editingItem && ids.includes(editingItem.id)) handleCloseModal();
+    } catch (deleteError) {
+      const message =
+        typeof deleteError === 'string'
+          ? deleteError
+          : deleteError?.message || 'Не удалось удалить выбранные записи.';
+      showErrorDialog('Ошибка удаления', [{ message }]);
+    }
   };
 
   return (
-    <div className="equipment-page">
-      <header className="app-header">
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Flex justify="space-between" align="center" wrap gap={12}>
         <div>
-          <h1>Прокат оборудования</h1>
-          <p className="app-user">
+          <Typography.Title level={2} style={{ margin: 0 }}>
+            Прокат оборудования
+          </Typography.Title>
+          <Typography.Text type="secondary">
             Вы вошли как <strong>{user.name}</strong>
             {user.role ? ` (${user.role})` : ''}
-          </p>
+          </Typography.Text>
         </div>
 
-        <button type="button" className="btn-logout" onClick={onLogout}>
-          Выйти
-        </button>
-      </header>
+        <Space>
+          <Button
+            icon={isDark ? <SunOutlined /> : <MoonOutlined />}
+            onClick={toggleMode}
+          >
+            {isDark ? 'Светлая' : 'Тёмная'}
+          </Button>
+          <Button icon={<LogoutOutlined />} onClick={onLogout}>
+            Выйти
+          </Button>
+        </Space>
+      </Flex>
 
-      {error && (
-        <p className="login-error" role="alert">
-          {error}
-        </p>
-      )}
+      <Divider style={{ margin: 0 }} />
 
-      <EquipmentForm
-        form={form}
-        editId={editId}
-        categories={categories}
-        isSaving={saving}
-        onChange={handleChange}
-        onSubmit={handleSubmit}
-        onCancel={handleCancelEdit}
-      />
+      {error && <Alert type="error" showIcon message={error} />}
 
-      <div className="view-switcher">
-        <span>Вид отображения:</span>
-        <button
-          type="button"
-          className={view === 'table' ? 'view-btn view-btn--active' : 'view-btn'}
-          onClick={() => setView('table')}
+      <Flex justify="space-between" align="center" wrap gap={12}>
+        <Space wrap>
+          <Typography.Text type="secondary">Вид отображения:</Typography.Text>
+          <Button
+            type={view === 'table' ? 'primary' : 'default'}
+            icon={<UnorderedListOutlined />}
+            onClick={() => setView('table')}
+          >
+            Таблица
+          </Button>
+          <Button
+            type={view === 'cards' ? 'primary' : 'default'}
+            icon={<AppstoreOutlined />}
+            onClick={() => setView('cards')}
+          >
+            Карточки
+          </Button>
+        </Space>
+
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={handleOpenAddModal}
         >
-          Таблица
-        </button>
-        <button
-          type="button"
-          className={view === 'cards' ? 'view-btn view-btn--active' : 'view-btn'}
-          onClick={() => setView('cards')}
-        >
-          Карточки
-        </button>
-      </div>
+          Добавить оборудование
+        </Button>
+      </Flex>
 
       {loading ? (
-        <LoadingSpinner message="Загрузка данных…" />
+        <Flex justify="center" style={{ padding: '48px 0' }}>
+          <Spin size="large" tip="Загрузка данных…" />
+        </Flex>
       ) : equipment.length === 0 ? (
-        <p className="empty-state">Список пуст — добавьте оборудование через форму выше.</p>
+        <Empty description="Список пуст — нажмите кнопку «Добавить оборудование»." />
       ) : view === 'table' ? (
         <EquipmentTable
           equipment={equipment}
@@ -230,18 +231,40 @@ function EquipmentPage({ user, onLogout }) {
           onDeleteMultiple={handleDeleteMultiple}
         />
       ) : (
-        <div className="equipment-cards">
+        <Row gutter={[16, 16]}>
           {equipment.map((item) => (
-            <EquipmentCard
-              key={item.id}
-              item={item}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-            />
+            <Col key={item.id} xs={24} sm={12} md={8}>
+              <EquipmentCard
+                item={item}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+              />
+            </Col>
           ))}
-        </div>
+        </Row>
       )}
-    </div>
+
+      <EquipmentModal
+        open={isModalOpen}
+        initialItem={editingItem}
+        categories={categories}
+        existingEquipment={equipment}
+        isSaving={saving}
+        isAdmin={isAdmin}
+        onSubmit={handleSaveEquipment}
+        onValidationError={(errors) =>
+          showErrorDialog('Обнаружены ошибки в форме', errors)
+        }
+        onClose={handleCloseModal}
+      />
+
+      <ValidationDialog
+        open={dialog.open}
+        title={dialog.title}
+        errors={dialog.errors}
+        onClose={closeErrorDialog}
+      />
+    </Space>
   );
 }
 
